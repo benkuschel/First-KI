@@ -22,56 +22,109 @@ def rund(punkte, je=8):
 
 
 def vorlage(ziffer, zufall):
-    """Die Striche einer Zahl. x geht von 0 (links) bis 1 (rechts), y von 0 (oben) bis 1 (unten)."""
+    """Die Striche einer Zahl. x geht von 0 (links) bis 1 (rechts), y von 0 (oben) bis 1 (unten).
+
+    Jede Zahl wird anders gewürfelt: mal mit großem und mal mit kleinem Bogen, mal offen und mal geschlossen."""
     w = lambda anteil: zufall.random() < anteil
+    u = zufall.uniform
     if ziffer == 0:
-        return [('rund', [(.5, 0), (.12, .2), (.02, .55), (.25, .95), (.6, .98), (.95, .6), (.85, .15), (.45, 0)])]
+        # einmal herum, manchmal bleibt eine Lücke und manchmal geht der Strich über den Anfang hinaus
+        winkel = np.radians(np.linspace(0, u(325, 410), 10) + u(-140, -50))
+        return [('rund', np.stack([.5 + .5 * np.cos(winkel) * (1 if w(.5) else -1), .5 + .5 * np.sin(winkel)], 1))]
     if ziffer == 1:
-        if w(.12):
-            return [('eckig', [(.5, 0), (.5, 1)])]
-        # die deutsche 1: erst schräg nach oben, dann gerade herunter
-        weit = zufall.uniform(.15, .6)
-        s = [('eckig', [(.6 - weit, zufall.uniform(.18, .5)), (.6, 0), (.6, 1)])]
-        return s + [('eckig', [(.3, 1), (.9, 1)])] if w(.2) else s
-    if ziffer == 2:
-        if w(.35):
-            return [('rund', [(.1, .22), (.45, 0), (.85, .22), (.6, .62), (.2, .93), (.12, .8), (.4, .82), (.95, .98)])]
-        return [('rund', [(.08, .25), (.4, 0), (.85, .2), (.65, .6), (.08, 1)]), ('eckig', [(.08, 1), (.95, 1)])]
-    if ziffer == 3:
         if w(.15):
-            return [('eckig', [(.1, 0), (.85, 0), (.45, .42)]), ('rund', [(.45, .42), (.9, .65), (.6, .98), (.08, .9)])]
-        return [('rund', [(.12, .12), (.5, 0), (.85, .2), (.42, .46)]), ('rund', [(.42, .46), (.92, .7), (.55, 1), (.06, .88)])]
+            return [('eckig', [(.5, 0), (.5, 1)])]
+        # die deutsche 1: erst schräg nach oben, dann gerade herunter. Je weiter der Haken, desto steiler, sonst wird es eine 7
+        weit = u(.12, .65)
+        s = [('eckig', [(.6 - weit, u(max(.2, .6 * weit), .6)), (.6, 0), (.6 + u(-.08, .08), 1)])]
+        return s + [('eckig', [(u(.15, .4), 1), (u(.8, 1.05), 1)])] if w(.2) else s
+    if ziffer == 2:
+        bauch, knick = u(.7, .95), u(.08, .3)
+        oben = [(u(0, .2), u(.12, .35)), (u(.35, .55), 0), (bauch, u(.15, .32)), (u(.5, .72), u(.5, .68))]
+        if w(.35):
+            return [('rund', [*oben, (knick, .95), (knick - .06, u(.78, .88)), (.42, u(.8, .9)), (.95, u(.9, 1))])]
+        if w(.3):
+            return [('rund', [*oben, (knick, .97), (.5, u(.93, 1)), (.95, u(.88, 1))])]
+        return [('rund', [*oben, (knick, 1)]), ('eckig', [(knick, 1), (u(.8, 1.05), u(.93, 1.03))])]
+    if ziffer == 3:
+        mitte, hoch = (u(.25, .6), u(.38, .54)), u(.72, .95)
+        unten = [mitte, (u(.8, .98), u(.62, .78)), (u(.45, .65), 1), (u(-.05, .2), u(.82, .97))]
+        if w(.25):
+            return [('eckig', [(u(.05, .2), 0), (hoch, u(-.03, .04)), mitte]), ('rund', unten)]
+        oben = [(u(.02, .22), u(.06, .22)), (u(.4, .55), 0), (hoch, u(.15, .27)), mitte]
+        return [('rund', [*oben, *unten[1:]])] if w(.4) else [('rund', oben), ('rund', unten)]
     if ziffer == 4:
-        if w(.5):
-            return [('eckig', [(.35, 0), (.05, .62), (.95, .62)]), ('eckig', [(.68, .3), (.66, 1)])]
-        return [('eckig', [(.7, 1), (.7, 0), (.05, .66), (.98, .66)])]
+        quer, stiel = u(.48, .72), u(.58, .82)
+        if w(.6):
+            links = u(0, .2)
+            return [('eckig', [(links + u(0, .4), 0), (links, quer), (u(.85, 1.05), quer + u(-.06, .04))]),
+                    ('eckig', [(stiel, u(0, .42)), (stiel + u(-.08, .04), 1)])]
+        return [('eckig', [(stiel, 1), (stiel, 0), (u(0, .15), quer), (u(.85, 1.05), quer)])]
     if ziffer == 5:
-        return [('eckig', [(.88, 0), (.25, 0), (.2, .45)]), ('rund', [(.2, .45), (.6, .36), (.92, .66), (.6, .98), (.08, .92)])]
+        ecke, bauch = (u(.1, .28), u(.36, .52)), u(.8, .98)
+        unten = [ecke, (u(.45, .62), u(.32, .46)), (bauch, u(.58, .74)), (u(.45, .65), 1), (u(-.05, .18), u(.82, .98))]
+        oben = (u(.18, .36), u(-.02, .05))
+        if w(.4):       # der Strich oben kommt extra und sitzt nicht immer genau
+            return [('eckig', [oben, ecke]), ('rund', unten), ('eckig', [(oben[0] + u(-.06, .1), u(-.05, .05)), (u(.75, 1.05), u(-.06, .05))])]
+        return [('eckig', [(u(.7, 1), u(-.04, .05)), oben, ecke]), ('rund', unten)]
     if ziffer == 6:
-        return [('rund', [(.75, 0), (.3, .28), (.08, .7), (.4, 1), (.88, .8), (.6, .52), (.14, .7)])]
+        hoch, breit, links = u(.3, .6), u(.45, .9), u(0, .12)
+        rechts, mitte = links + breit, links + breit / 2
+        return [('rund', [(u(links + .1, .95), 0), (links + u(.02, .2), u(.25, .4)), (links, 1 - hoch * .55), (mitte, 1),
+                          (rechts, 1 - hoch * u(.4, .6)), (mitte + u(-.05, .1), 1 - hoch), (links + u(0, .12), 1 - hoch * u(.3, .6))])]
     if ziffer == 7:
-        s = [('eckig', [(.06, 0), (.92, 0), (zufall.uniform(.25, .55), 1)])]
+        rechts, fuss = (u(.8, 1), u(-.05, .05)), (u(.2, .7), 1)
+        haken = [(u(0, .1), u(.1, .22))] if w(.25) else []
+        s = [('eckig', [*haken, (.06, u(-.03, .08)), rechts])]
+        s += [('rund', [rechts, (u(.5, .75), u(.38, .55)), fuss])] if w(.5) else [('eckig', [rechts, fuss])]
         # die deutsche 7 hat einen Querstrich
-        return s + [('eckig', [(.3, .5), (.9, .48)])] if w(.65) else s
+        hoehe = u(.4, .62)
+        return s + [('eckig', [(u(.15, .4), hoehe + u(-.03, .05)), (u(.75, 1), hoehe)])] if w(.6) else s
     if ziffer == 8:
-        return [('rund', [(.8, .12), (.45, 0), (.15, .22), (.5, .47), (.92, .76), (.5, 1), (.08, .78), (.5, .47), (.85, .22), (.7, .06)])]
-    ende = [(.84, .6), (.76, 1)] if w(.5) else [(.86, .65), (.6, .98), (.15, .92)]
-    return [('rund', [(.85, .25), (.5, 0), (.12, .22), (.4, .52), (.84, .28), *ende])]
+        taille, oben, unten = u(.38, .54), u(.2, .42), u(.3, .5)
+        if w(.3):       # zwei Kreise übereinander, oft nicht ganz zu
+            kreis = lambda y0, y1, r: [(.5 + r * np.sin(a), (y0 + y1) / 2 - (y1 - y0) / 2 * np.cos(a))
+                                       for a in np.linspace(u(-.3, .3), 2 * np.pi + u(-.4, .3), 9)]
+            return [('rund', kreis(0, taille + u(0, .05), oben)), ('rund', kreis(taille, 1, unten))]
+        lauf = [(.5, 0), (.5 - oben, taille * .5), (.5, taille), (.5 + unten, (1 + taille) / 2), (.5, 1),
+                (.5 - unten, (1 + taille) / 2), (.5, taille), (.5 + oben, taille * .5)]
+        if w(.25):      # in der Mitte angefangen statt oben
+            lauf = lauf[2:] + lauf[:2]
+            return [('rund', [*lauf, (.5 + u(-.08, .08), taille + u(-.06, .06))])]
+        return [('rund', [(.5 + oben * u(.2, .9), u(.02, .12)), *lauf, (.5 + u(-.1, .25), u(-.02, .1))])]
+    # die 9: der Bogen oben kann groß oder ganz klein sein, der Strich danach gerade oder weit nach links gezogen
+    hoch, breit, rechts = u(.28, .62), u(.3, .85), u(.7, .9)
+    links, mitte = rechts - breit, rechts - breit / 2
+    weit = rechts + u(0, .28)
+    haken = [(weit, u(.52, .72)), (weit - u(.15, .35), u(.8, .95)), (u(-.15, .4), u(.88, 1))]
+    if w(.25):          # oben offen. Mit geradem Strich wäre das eine 4, deshalb immer mit Haken
+        return [('rund', [(links, u(-.03, .1)), (links + breit * u(0, .15), hoch * u(.5, .7)), (mitte, hoch), (rechts - breit * .05, hoch * u(.6, .85)),
+                          (rechts, u(-.05, .06)), ((rechts + weit) / 2, hoch * u(.8, 1)), *haken])]
+    ende = haken if w(.55) else [(rechts + u(-.06, .06), .6), (rechts + u(-.35, .06), 1)]
+    return [('rund', [(rechts - breit * u(0, .15), hoch * u(.15, .45)), (mitte, 0), (links, hoch * u(.4, .6)), (mitte + u(-.05, .05), hoch),
+                      (rechts, hoch * u(.3, .6)), *ende])]
 
 
 def gemalt(ziffer, zufall):
-    """Eine gemalte Zahl: die Vorlage, verwackelt, gedreht und schief gezogen."""
-    breit = zufall.uniform(.4, .95)
-    winkel, schief = np.radians(zufall.uniform(-14, 14)), zufall.uniform(-.3, .2)
+    """Eine gemalte Zahl: die Vorlage, verwackelt, gestreckt, verbogen, gedreht und schief gezogen."""
+    u = zufall.uniform
+    # 6, 7 und 9 nicht zu schmal, sonst sehen sie aus wie eine 1
+    breit, oben_breit, streck = u(.6 if ziffer in (6, 7, 9) else .35, 1.1), u(-.25, .25), u(.78, 1.3)
+    winkel, schief = np.radians(np.clip(zufall.normal(0, 8), -20, 20)), u(-.35, .2)
     drehen = np.array([[np.cos(winkel), np.sin(winkel)], [-np.sin(winkel), np.cos(winkel)]])
+    welle, lage, stark = u(2, 5, (2, 2)), u(0, 2 * np.pi, 2), u(0, .035)
+    zittern = u(0, .008)
     striche = []
     for art, punkte in vorlage(ziffer, zufall):
-        p = np.array(punkte, float) + zufall.normal(0, .03, (len(punkte), 2))
-        p = rund(p) if art == 'rund' else p
-        p = (p - .5) * [breit, 1]
+        p = np.array(punkte, float) + zufall.normal(0, .025, (len(punkte), 2))
+        p = rund(p) if art == 'rund' else np.vstack([np.linspace(a, b, 8, endpoint=False) for a, b in zip(p, p[1:])] + [p[-1:]])
+        p[:, 1] = np.sign(p[:, 1]) * np.abs(p[:, 1]) ** streck                  # obere Hälfte größer oder kleiner
+        p = p + stark * np.sin(p @ welle + lage) + zufall.normal(0, zittern, p.shape)    # verbogen und verwackelt
+        p = p - .5
+        p[:, 0] *= breit * (1 + oben_breit * p[:, 1])
         p[:, 0] += schief * p[:, 1]
         striche.append(p @ drehen)
-    return rastern(striche, zufall.uniform(1.6, 3.3))
+    return rastern(striche, u(1.6, 2.8 if ziffer in (6, 8, 9) else 3.3))
 
 
 def rastern(striche, dicke):

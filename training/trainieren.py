@@ -13,12 +13,14 @@ import base64
 import gzip
 import json
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 from striche import gemalt
 
 HIER = Path(__file__).parent
 SCHICHTEN = [784, 128, 64, 10]
+SELBST_GEMALT = 50_000  # so viele Zahlen aus striche.py kommen zu den 55.000 von MNIST dazu
 DURCHGAENGE = 40        # so oft sieht das Netz alle Bilder
 PAKET = 128             # nach so vielen Bildern werden die Gewichte angepasst
 TEMPO = .002            # wie stark sie angepasst werden, am Ende wird es immer weniger
@@ -33,9 +35,15 @@ def lade(name):
     return bilder.reshape(-1, 784).astype(np.float32) / 255, ziffern.astype(int)
 
 
+def male_teil(ziffern, zufall):
+    return np.array([gemalt(z, zufall) for z in ziffern], np.float32).reshape(-1, 784)
+
+
 def selbst_gemalt(zahl, zufall):
+    """Malt so viele Zahlen, alle Ziffern gleich oft. Vier Programme teilen sich die Arbeit."""
     ziffern = np.arange(zahl) % 10
-    return np.array([gemalt(z, zufall) for z in ziffern], np.float32).reshape(-1, 784), ziffern
+    with ProcessPoolExecutor(4) as helfer:
+        return np.vstack(list(helfer.map(male_teil, np.array_split(ziffern, 8), zufall.spawn(8)))), ziffern
 
 
 def verzerre(bilder, zufall):
@@ -141,7 +149,7 @@ def main():
     bilder, ziffern = lade('train')
     # Die letzten 5000 sieht das Netz beim Üben nie. An ihnen sieht man unterwegs, ob es wirklich lernt
     pruef_b, pruef_z = bilder[-5000:], ziffern[-5000:]
-    eigene_b, eigene_z = selbst_gemalt(12_000, zufall)
+    eigene_b, eigene_z = selbst_gemalt(SELBST_GEMALT, zufall)
     bilder, ziffern = np.vstack([bilder[:-5000], eigene_b]), np.concatenate([ziffern[:-5000], eigene_z])
     test_b, test_z = lade('t10k')
     malt_b, malt_z = selbst_gemalt(2_000, np.random.default_rng(99))
