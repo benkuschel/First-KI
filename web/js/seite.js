@@ -133,7 +133,7 @@
     const ort = k => k > 128 ? [2, k - 129] : [1, k - 1];
     function ueberNeuron() {
         const [n, i] = ort(neuron), jetzt = schichten ? ` Now it is ${schichten[n][i] > 0 ? 'on' : 'off'}.` : '';
-        return (n === 1 ? 'Strokes on blue turn this neuron on, strokes on red turn it off.' : 'Blue lines turn this neuron on, red lines turn it off.') + jetzt;
+        return (n === 1 ? 'Strokes on blue turn this neuron on, strokes on red turn it off.' : `Blue turns this neuron on, red turns it off.${schichten ? ' Framed ones are on.' : ''}`) + jetzt;
     }
     function waehle(k) {
         neuron = k;
@@ -176,8 +176,9 @@
 
     const leer = [784, 128, 64].map(n => new Float32Array(n));
     let zeigt = leer.map(a => a.slice()), ziel = leer, linien = [], farben = leer[0], laeuft = 0;
-    // Die Schablone eines Neurons, von -1 (rot) bis 1 (blau). auf: 0 zeigt die gemalte Zahl, 1 die Schablone
-    let schablone = leer[0].slice(), schabloneZiel = leer[0], auf = 0;
+    /* Die Schablone eines Neurons, von -1 (rot) bis 1 (blau). Die der ersten Schicht liegt auf dem Bild, die der zweiten auf
+       den 128 Neuronen davor. auf: 0 zeigt das Bild oder die Neuronen wie sonst, 1 die Schablone */
+    const schablonenZiel = [leer[0], leer[1]], schablonen = schablonenZiel.map(a => a.slice()), auf = [0, 0];
 
     // Die stärksten Verbindungen zwischen zwei Schichten, gemessen daran, wie viel sie zur gewählten Ziffer beitragen
     function staerkste(n, zuege, zahl) {
@@ -200,10 +201,11 @@
         weiter.b.forEach((_, j) => liste[n].push([i, j, wert * weiter.g[i * weiter.b.length + j]]));
         return liste.map(l => sortiert(l.filter(x => x[2]), 40));
     }
-    // Für jeden Punkt im Bild das Gewicht zu diesem Neuron. Einzelne Ausreißer sollen die anderen nicht blass machen
-    function schabloneVon(i) {
-        const g = leer[0].map((_, p) => netz[0].g[p * 128 + i]), stark = [...g].map(Math.abs).sort((a, b) => b - a)[12] || 1;
-        return g.map(w => Math.max(-1, Math.min(1, w / stark)));
+    // Alle Gewichte zu diesem Neuron. Einzelne Ausreißer sollen die anderen nicht blass machen
+    function schabloneVon(n, i) {
+        const { g, b } = netz[n - 1], w = leer[n - 1].map((_, p) => g[p * b.length + i]);
+        const stark = [...w].map(Math.abs).sort((x, y) => y - x)[w.length >> 6] || 1;
+        return w.map(x => Math.max(-1, Math.min(1, x / stark)));
     }
 
     function stelleDar(z) {
@@ -221,12 +223,16 @@
         if (neuron) {
             const [n, i] = ort(neuron);
             linien = amNeuron(n, i);
-            if (n === 1) schabloneZiel = schabloneVon(i); else farben = leer[0];
+            schablonenZiel[n - 1] = schabloneVon(n, i);
+            if (n === 2) farben = leer[0];
         }
-        if (ruhig.matches) { zeigt = ziel.map(a => a.slice()); schablone = schabloneZiel.slice(); auf = +mitSchablone(); }
+        if (ruhig.matches) {
+            zeigt = ziel.map(a => a.slice());
+            for (const m of [0, 1]) { schablonen[m] = schablonenZiel[m].slice(); auf[m] = +mitSchablone(m + 1); }
+        }
         laeuft ||= requestAnimationFrame(bild);
     }
-    const mitSchablone = () => neuron > 0 && neuron <= 128;
+    const mitSchablone = n => neuron > 0 && ort(neuron)[0] === n;
     // Einzelne Punkte schwanken stark, deshalb zählen die Nachbarn mit
     function weich(werte) {
         return werte.map((_, i) => {
@@ -245,16 +251,13 @@
     function bild() {
         laeuft = 0;
         let bewegt = false;
-        ziel.forEach((soll, n) => soll.forEach((s, i) => {
-            const weg = s - zeigt[n][i];
-            if (Math.abs(weg) > .01) { zeigt[n][i] += weg * .3; bewegt = true; } else zeigt[n][i] = s;
-        }));
-        schabloneZiel.forEach((s, i) => {
-            const weg = s - schablone[i];
-            if (Math.abs(weg) > .01) { schablone[i] += weg * .3; bewegt = true; } else schablone[i] = s;
+        const naeher = (ist, soll) => soll.forEach((s, i) => {
+            const weg = s - ist[i];
+            if (Math.abs(weg) > .01) { ist[i] += weg * .3; bewegt = true; } else ist[i] = s;
         });
-        const weg = mitSchablone() - auf;
-        if (Math.abs(weg) > .01) { auf += weg * .25; bewegt = true; } else auf += weg;
+        ziel.forEach((soll, n) => naeher(zeigt[n], soll));
+        schablonenZiel.forEach((soll, m) => naeher(schablonen[m], soll));
+        naeher(auf, [+mitSchablone(1), +mitSchablone(2)]);
         maleNetz();
         if (bewegt) laeuft = requestAnimationFrame(bild);
     }
@@ -291,17 +294,17 @@
             if (w < .02) return;
             const anteil = Math.max(-1, Math.min(1, farben[i] / stark)), ton = anteil > 0 ? DAFUER : DAGEGEN, a = Math.min(1, Math.abs(anteil) * 1.3);
             const grau = [186, 196, 204];
-            c.fillStyle = farbe(ton.map((t, k) => Math.round(grau[k] + (t - grau[k]) * a)), Math.min(1, w) * (1 - auf));
+            c.fillStyle = farbe(ton.map((t, k) => Math.round(grau[k] + (t - grau[k]) * a)), Math.min(1, w) * (1 - auf[0]));
             c.fillRect(x + i % SEITE * f, y + Math.floor(i / SEITE) * f, f + .3, f + .3);
         });
-        if (auf) {
-            schablone.forEach((w, i) => {
-                c.fillStyle = farbe(w > 0 ? DAFUER : DAGEGEN, Math.abs(w) * auf);
+        if (auf[0]) {
+            schablonen[0].forEach((w, i) => {
+                c.fillStyle = farbe(w > 0 ? DAFUER : DAGEGEN, Math.abs(w) * auf[0]);
                 c.fillRect(x + i % SEITE * f, y + Math.floor(i / SEITE) * f, f + .3, f + .3);
             });
             // Die gemalte Zahl liegt als Umriss darüber
             const drin = (s, z) => s >= 0 && s < SEITE && z >= 0 && z < SEITE && zeigt[0][z * SEITE + s] > .4;
-            c.strokeStyle = farbe([16, 33, 47], auf);
+            c.strokeStyle = farbe([16, 33, 47], auf[0]);
             c.lineWidth = 1.5;
             c.beginPath();
             for (let z = 0; z <= SEITE; z++) for (let s = 0; s <= SEITE; s++) {
@@ -314,20 +317,33 @@
         c.strokeStyle = LINIE;
         c.strokeRect(x + .5, y + .5, bildseite - 1, bildseite - 1);
 
-        // Die Neuronen: je dunkler, desto stärker springen sie an
+        // Die Neuronen: je dunkler, desto stärker springen sie an. Liegt eine Schablone darauf, haben die einen Rahmen, die an sind
         for (const n of [1, 2]) zeigt[n].forEach((w, i) => {
             const s = spalten[n], px = s.x + i % s.je * s.feld + 1, py = s.y + Math.floor(i / s.je) * s.feld + 1, g = s.feld - 2;
             c.fillStyle = '#fff';
             c.fillRect(px, py, g, g);
-            c.fillStyle = farbe([16, 33, 47], Math.min(1, w));
+            const bunt = n === 1 ? auf[1] : 0;
+            c.fillStyle = farbe([16, 33, 47], Math.min(1, w) * (1 - bunt));
             c.fillRect(px, py, g, g);
+            if (bunt) {
+                const s = schablonen[1][i];
+                c.fillStyle = farbe(s > 0 ? DAFUER : DAGEGEN, Math.abs(s) * bunt);
+                c.fillRect(px, py, g, g);
+            }
+            c.strokeStyle = LINIE;
             c.strokeRect(px + .5, py + .5, g - 1, g - 1);
+            if (bunt && w > .02) {
+                c.strokeStyle = farbe([16, 33, 47], bunt);
+                c.lineWidth = 1.5;
+                c.strokeRect(px, py, g, g);
+                c.lineWidth = 1;
+            }
         });
 
         // Zwei Linien wie bei einer Lupe: Die Schablone links gehört zu diesem Neuron
-        if (mitSchablone()) {
+        if (mitSchablone(1)) {
             const [nx, ny] = mitte(1, neuron - 1), rand = (h - bildseite) / 2;
-            c.strokeStyle = farbe([16, 33, 47], .7 * auf);
+            c.strokeStyle = farbe([16, 33, 47], .7 * auf[0]);
             c.beginPath();
             c.moveTo(bildseite, rand + .5);
             c.lineTo(nx - feld / 2, ny - feld / 2);
@@ -348,8 +364,8 @@
         c.font = `${schrift}px "Source Sans", system-ui, sans-serif`;
         c.textBaseline = 'alphabetic';
         const text = (t, n, seite) => { c.textAlign = seite; c.fillText(t, spalten[n].x + (seite === 'left' ? 0 : spalten[n].je * spalten[n].feld / 2), hoch - schrift * .3); };
-        text(mitSchablone() ? 'What it looks for' : 'What it sees', 0, 'left');
-        text('128 neurons', 1, 'center');
+        text(mitSchablone(1) ? 'What it looks for' : 'What it sees', 0, 'left');
+        text(mitSchablone(2) ? 'It listens to' : '128 neurons', 1, 'center');
         text('64 neurons', 2, 'center');
     }
 

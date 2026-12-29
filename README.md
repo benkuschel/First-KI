@@ -11,7 +11,7 @@ Zum Ansehen `web/index.html` im Browser öffnen, es muss nichts installiert werd
 3. **Raten:** Der Ausgang mit dem höchsten Wert ist die Antwort. Softmax macht aus den zehn Werten Wahrscheinlichkeiten.
 4. **Lernen:** Am Anfang sind alle Gewichte zufällig. Das Netz rät, vergleicht mit der richtigen Antwort und rechnet von hinten nach vorne aus, welches Gewicht wie viel zum Fehler beigetragen hat (Backpropagation). Dann wird jedes Gewicht ein kleines Stück in die bessere Richtung geschoben (Adam). Das passiert nach jeweils 128 Bildern.
 5. **Blau und Rot auf der Seite:** Die gleiche Rechnung von hinten nach vorne zeigt, welche Punkte für die Ziffer sprechen und welche dagegen.
-6. **Ein Neuron antippen:** Eins der 128 zeigt links seine Schablone, also das Gewicht für jeden der 784 Punkte. Ein Strich auf Blau schaltet es eher an, auf Rot eher aus. Eins der 64 zeigt, auf welche der 128 es hört. Mit dem Regler sieht man, wie aus Rauschen eine Schablone wird.
+6. **Ein Neuron antippen:** Eins der 128 zeigt links seine Schablone, also das Gewicht für jeden der 784 Punkte. Ein Strich auf Blau schaltet es eher an, auf Rot eher aus. Eins der 64 färbt die 128 Neuronen davor ein, das ist seine Schablone: Auf blaue hört es, rote schalten es aus. Mit dem Regler sieht man, wie aus Rauschen eine Schablone wird.
 
 **Womit es übt:** 55.000 handgeschriebene Zahlen von MNIST und 50.000, die `striche.py` selbst malt. MNIST kommt aus den USA und kennt die deutsche 1 und 7 kaum. Beim Selbstmalen zählt die Abwechslung: Die erste Fassung kannte nur Neunen mit großem rundem Kopf und hielt eine 9 mit kleinem Bogen für eine 3. Jetzt wird jede Zahl anders gewürfelt, zum Beispiel mit kleinem, großem oder offenem Bogen.
 
