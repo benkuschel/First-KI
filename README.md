@@ -1,44 +1,51 @@
-# Zahlen-KI
+# First KI
 
-Man malt eine Zahl, und ein kleines neuronales Netz liest sie. Dabei sieht man, was im Netz passiert. Mit dem Regler unten dreht man das Netz auf einen früheren Lernstand zurück.
+A small neural network, trained from scratch, that recognizes handwritten digits from 0 to 9. You draw a digit in the browser and see what happens inside the network while it reads it. ("KI" is German for AI.)
 
-Zum Ansehen `web/index.html` im Browser öffnen, es muss nichts installiert werden. Die Seite ist auf Englisch, weil sie in die Bewerbungsseite soll. „Digit Reader“ ist ein Arbeitstitel.
+To try it, open `web/index.html` in a browser. Nothing has to be installed and nothing is sent anywhere. The comments in the code are in German.
 
-## Wie es funktioniert
+## How it works
 
-1. **Bild vorbereiten:** Was man malt, wird auf 28 × 28 Punkte verkleinert und in die Mitte geschoben. Dadurch ist es egal, wie groß und wo man malt.
-2. **Durch das Netz schicken:** 784 Punkte → 128 Neuronen → 64 Neuronen → 10 Ausgänge, einer für jede Ziffer. Jedes Neuron zählt zusammen, was von vorne kommt, jede Verbindung hat dabei ein eigenes Gewicht. Kommt weniger als null heraus, bleibt es still (ReLU).
-3. **Raten:** Der Ausgang mit dem höchsten Wert ist die Antwort. Softmax macht aus den zehn Werten Wahrscheinlichkeiten.
-4. **Lernen:** Am Anfang sind alle Gewichte zufällig. Das Netz rät, vergleicht mit der richtigen Antwort und rechnet von hinten nach vorne aus, welches Gewicht wie viel zum Fehler beigetragen hat (Backpropagation). Dann wird jedes Gewicht ein kleines Stück in die bessere Richtung geschoben (Adam). Das passiert nach jeweils 128 Bildern.
-5. **Blau und Rot auf der Seite:** Die gleiche Rechnung von hinten nach vorne zeigt, welche Punkte für die Ziffer sprechen und welche dagegen.
-6. **Ein Neuron antippen:** Eins der 128 zeigt links seine Schablone, also das Gewicht für jeden der 784 Punkte. Ein Strich auf Blau schaltet es eher an, auf Rot eher aus. Eins der 64 färbt die 128 Neuronen davor ein, das ist seine Schablone: Auf blaue hört es, rote schalten es aus. Mit dem Regler sieht man, wie aus Rauschen eine Schablone wird.
+1. **Prepare the drawing:** It is scaled down to 28 × 28 pixels and centred, so size and position do not matter.
+2. **Pass it through the network:** 784 pixels → 128 neurons → 64 neurons → 10 outputs, one for each digit. Every neuron adds up what comes in, and every connection has its own weight. If the sum is below zero, the neuron stays silent (ReLU).
+3. **Guess:** The output with the highest value is the answer. Softmax turns the ten values into probabilities.
+4. **Learn:** At the start all weights are random. The network guesses, compares the guess with the right answer and works out from back to front how much each weight contributed to the error (backpropagation). Then every weight moves a small step in the better direction (Adam). This happens after every 128 digits.
 
-**Womit es übt:** 55.000 handgeschriebene Zahlen von MNIST und 50.000, die `striche.py` selbst malt. MNIST kommt aus den USA und kennt die deutsche 1 und 7 kaum. Beim Selbstmalen zählt die Abwechslung: Die erste Fassung kannte nur Neunen mit großem rundem Kopf und hielt eine 9 mit kleinem Bogen für eine 3. Jetzt wird jede Zahl anders gewürfelt, zum Beispiel mit kleinem, großem oder offenem Bogen.
+It practises with 55,000 handwritten digits from MNIST and 50,000 that `striche.py` draws itself. MNIST comes from the USA and hardly contains the German 1 and 7. Variety matters here: the first version only knew nines with a big round head and read a 9 with a small loop as a 3. Now every digit is drawn differently, with small, large or open loops.
 
-Zum Trainieren gibt es keine fertige KI-Bibliothek, nur NumPy zum Rechnen mit Tabellen. Auf der Webseite rechnet reines JavaScript, es wird nichts verschickt.
+The finished network reads 98.9% of the 10,000 MNIST test digits correctly, which it has never seen during training.
 
-## Was wo steht
+## What the page shows
 
-| Datei | Inhalt |
+- **Blue and red pixels:** what speaks for the digit and what speaks against it.
+- **Tap one of the 128 neurons:** its template, which is its weight for each of the 784 pixels. A stroke on blue tends to turn it on, a stroke on red tends to turn it off.
+- **Tap one of the 64 neurons:** which of the 128 it listens to.
+- **The slider:** the network at seven moments of its training, from random guessing to the finished version.
+
+The training uses no AI library, only NumPy for calculating with tables. The page runs on plain JavaScript.
+
+## Files
+
+| File | Content |
 |---|---|
-| `training/trainieren.py` | das Netz und wie es lernt |
-| `training/striche.py` | malt zusätzliche Übungszahlen in vielen Handschriften, auch mit deutscher 1 und 7 |
-| `training/pruefen.py` | prüft das fertige Netz mit krakeligen Zahlen, die beim Üben nicht vorkommen |
-| `training/daten/` | die Übungsbilder MNIST, nicht im Repo |
-| `web/index.html`, `web/css/style.css` | Aufbau und Aussehen der Seite |
-| `web/js/netz.js` | benutzt das fertige Netz: Bild vorbereiten, durchrechnen, Gründe ausrechnen |
-| `web/js/seite.js` | Malen, Darstellung, Regler, Beispiele |
-| `web/js/stand-0.js` bis `stand-6.js` | die gelernten Gewichte zu sieben Zeitpunkten, schreibt `trainieren.py` |
+| `training/trainieren.py` | the network and how it learns |
+| `training/striche.py` | draws additional practice digits in many handwritings |
+| `training/pruefen.py` | tests the finished network with scribbled digits that are not used for training |
+| `training/daten/` | the MNIST images, not part of this repository |
+| `web/index.html`, `web/css/style.css` | structure and look of the page |
+| `web/js/netz.js` | uses the finished network: prepares the drawing, calculates the answer and the reasons |
+| `web/js/seite.js` | drawing, display, slider, examples |
+| `web/js/stand-0.js` to `stand-6.js` | the learned weights at seven moments, written by `trainieren.py` |
 
-## Neu trainieren
+## Training it again
 
-1. Die vier Dateien von MNIST nach `training/daten/` legen: `train-images-idx3-ubyte.gz`, `train-labels-idx1-ubyte.gz`, `t10k-images-idx3-ubyte.gz`, `t10k-labels-idx1-ubyte.gz` von `https://ossci-datasets.s3.amazonaws.com/mnist/`.
-2. In `training/` das Skript starten: `python trainieren.py`. Es braucht NumPy und Pillow und dauert ein paar Minuten.
-3. Mit `python pruefen.py` nachsehen, ob krakelige Zahlen richtig gelesen werden.
+1. Put the four MNIST files into `training/daten/`: `train-images-idx3-ubyte.gz`, `train-labels-idx1-ubyte.gz`, `t10k-images-idx3-ubyte.gz`, `t10k-labels-idx1-ubyte.gz` from `https://ossci-datasets.s3.amazonaws.com/mnist/`.
+2. Run `python trainieren.py` in `training/`. It needs NumPy and Pillow and takes a few minutes.
+3. Run `python pruefen.py` to see whether scribbled digits are read correctly.
 
-Größe des Netzes, Zahl der Durchgänge und Tempo stehen oben in der Datei.
+The number of rounds and the learning rate are at the top of `trainieren.py`. The size of the network is there too, but `web/js/netz.js` and `web/js/seite.js` have to be changed along with it.
 
-## Fremde Bestandteile
+## Credits
 
-- Übungsbilder: MNIST von Yann LeCun, Corinna Cortes und Christopher Burges
-- Schriften Source Serif 4 und Source Sans 3 von Adobe, SIL Open Font License (`web/schriften/`)
+- Training images: MNIST by Yann LeCun, Corinna Cortes and Christopher Burges
+- Fonts Source Serif 4 and Source Sans 3 by Adobe, SIL Open Font License (`web/schriften/`)

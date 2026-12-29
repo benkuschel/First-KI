@@ -19,7 +19,7 @@ body { --rest: 395px; }                 /* so viel Höhe brauchen Name, Netz und
 .eingebettet { --rest: 312px; }
 main {
     flex: 1; display: grid; grid-template: 'blatt antwort' auto 'blatt knoepfe' auto 'netz netz' minmax(150px, 1fr) 'lernen lernen' auto / auto minmax(0, 1fr);
-    gap: var(--luft); min-height: 0; padding: var(--luft); --seite: clamp(145px, min(46vw, 100vh - var(--rest)), 420px);
+    gap: var(--luft); min-height: 0; padding: var(--luft); --seite: clamp(min(145px, 46vw), min(46vw, 100vh - var(--rest)), 420px);
 }
 .malen { display: contents; }
 .blatt { grid-area: blatt; position: relative; width: var(--seite); height: var(--seite); border: 1px solid var(--tinte); }
