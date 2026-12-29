@@ -37,7 +37,11 @@
             <p class="nur-vorlesen" id="ansage" role="status"></p>
         </section>
         <section class="netz" aria-label="Inside the network">
-            <div class="innen"><canvas id="netzbild" aria-hidden="true"></canvas></div>
+            <div class="innen">
+                <!-- Unsichtbar, damit man die Neuronen auch mit den Pfeiltasten durchgehen kann -->
+                <input type="range" class="nur-vorlesen" id="neuron" min="0" max="192" value="0" aria-label="Look at one neuron">
+                <canvas id="netzbild" aria-hidden="true"></canvas>
+            </div>
             <ol id="ausgang"></ol>
             <p id="erklaerung"></p>
         </section>

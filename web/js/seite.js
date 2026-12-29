@@ -17,7 +17,7 @@
         knopf.type = 'button';
         zahl.textContent = z;
         knopf.append(zahl, balken);
-        knopf.addEventListener('click', () => { if (schichten) { gewaehlt = z; zeige(); } });
+        knopf.addEventListener('click', () => { if (schichten) { gewaehlt = z; waehle(0); } });
         const li = document.createElement('li');
         li.append(knopf);
         id('ausgang').append(li);
@@ -105,7 +105,7 @@
         ausgaenge.forEach(({ knopf, balken }, i) => {
             balken.style.transform = `scaleX(${p[i]})`;
             knopf.setAttribute('aria-label', `${i}: ${Math.round(p[i] * 100)}%`);
-            knopf.setAttribute('aria-pressed', !!schichten && i === z);
+            knopf.setAttribute('aria-pressed', !!schichten && !neuron && i === z);
             knopf.disabled = !schichten;
             knopf.classList.toggle('erste', !!schichten && i === erste);
         });
@@ -115,7 +115,8 @@
             : sicher ? `${Math.min(99, Math.round(p[erste] * 100))}% sure`
             : `Not sure. It could also be ${ein(zweite)}.`;
         id('sicher').textContent = antwort;
-        id('erklaerung').textContent = schichten ? `Blue parts speak for ${ein(z)}, red parts against it. Tap another digit to compare.` : '';
+        id('erklaerung').textContent = neuron ? ueberNeuron()
+            : schichten ? `Blue parts speak for ${ein(z)}, red parts against it. Tap another digit or a neuron.` : '';
         stelleDar(z);
     }
     // Zum Vorlesen erst, wenn der Strich fertig ist
@@ -123,10 +124,60 @@
         id('ansage').textContent = schichten ? `${id('ziffer').textContent}, ${antwort}` : '';
     }));
 
+    /* Ein Neuron ansehen --------------------------------------------------------
+       Antippen oder mit den Pfeiltasten durchgehen. 1 bis 128 ist die erste Schicht, 129 bis 192 die zweite, 0 heißt keins.
+       Es bleibt ausgewählt, wenn man malt oder den Regler bewegt. So sieht man, wann es anspringt und wie es gelernt hat. */
+
+    const wahl = id('neuron');
+    let neuron = 0, unter = 0, spalten = [];     // unter: das Neuron unter dem Mauszeiger
+    const ort = k => k > 128 ? [2, k - 129] : [1, k - 1];
+    function ueberNeuron() {
+        const [n, i] = ort(neuron), jetzt = schichten ? ` Now it is ${schichten[n][i] > 0 ? 'on' : 'off'}.` : '';
+        return (n === 1 ? 'Strokes on blue turn this neuron on, strokes on red turn it off.' : 'Blue lines turn this neuron on, red lines turn it off.') + jetzt;
+    }
+    function waehle(k) {
+        neuron = k;
+        wahl.value = k;
+        zeige();
+        wahl.setAttribute('aria-valuetext', k ? `Neuron ${ort(k)[1] + 1} in layer ${ort(k)[0]}. ${ueberNeuron()}` : 'None');
+    }
+    function treffer(e) {
+        const r = netzbild.getBoundingClientRect();
+        for (const n of spalten.length ? [1, 2] : []) {
+            const s = spalten[n], x = Math.floor((e.clientX - r.left - s.x) / s.feld), y = Math.floor((e.clientY - r.top - s.y) / s.feld);
+            if (x >= 0 && x < s.je && y >= 0 && y < 16) return (n === 1 ? 1 : 129) + y * s.je + x;
+        }
+        return 0;
+    }
+    netzbild.addEventListener('click', e => {
+        const k = treffer(e);
+        waehle(k === neuron ? 0 : k);
+        netzbild.classList.add('geklickt');      // nach einem Klick kein Rahmen um alles, das Neuron hat selbst einen
+        if (neuron) wahl.focus({ preventScroll: true });
+    });
+    wahl.addEventListener('blur', () => netzbild.classList.remove('geklickt'));
+    function zeiger(k) {
+        if (k === unter) return;
+        unter = k;
+        netzbild.style.cursor = k ? 'pointer' : '';
+        laeuft ||= requestAnimationFrame(bild);
+    }
+    netzbild.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') zeiger(treffer(e)); });
+    netzbild.addEventListener('pointerleave', () => zeiger(0));
+    wahl.addEventListener('input', () => waehle(+wahl.value));
+    wahl.addEventListener('keydown', e => {
+        const zeile = neuron > 128 ? 4 : 8, neu = { ArrowUp: neuron - zeile, ArrowDown: neuron + zeile, Escape: 0 }[e.key];
+        if (neu === undefined) return;
+        e.preventDefault();
+        waehle(e.key === 'Escape' ? 0 : Math.max(1, Math.min(192, neu)));
+    });
+
     /* Das Innere zeichnen ------------------------------------------------------- */
 
     const leer = [784, 128, 64].map(n => new Float32Array(n));
     let zeigt = leer.map(a => a.slice()), ziel = leer, linien = [], farben = leer[0], laeuft = 0;
+    // Die Schablone eines Neurons, von -1 (rot) bis 1 (blau). auf: 0 zeigt die gemalte Zahl, 1 die Schablone
+    let schablone = leer[0].slice(), schabloneZiel = leer[0], auf = 0;
 
     // Die stärksten Verbindungen zwischen zwei Schichten, gemessen daran, wie viel sie zur gewählten Ziffer beitragen
     function staerkste(n, zuege, zahl) {
@@ -138,7 +189,21 @@
                 if (beitrag !== 0 && (n === 2 || danach[j] > 0)) alle.push([i, j, beitrag]);
             }
         }
-        return alle.sort((x, y) => Math.abs(y[2]) - Math.abs(x[2])).slice(0, zahl);
+        return sortiert(alle, zahl);
+    }
+    const sortiert = (alle, zahl) => alle.sort((x, y) => Math.abs(y[2]) - Math.abs(x[2])).slice(0, zahl);
+
+    // Nur die Verbindungen von einem Neuron: worauf es hört und, wenn es an ist, wohin es das weitergibt
+    function amNeuron(n, i) {
+        const liste = [[], [], []], wert = schichten ? schichten[n][i] : 0, weiter = netz[n], { g } = netz[n - 1];
+        if (n === 2) for (let k = 0; k < 128; k++) liste[1].push([k, i, (schichten ? schichten[1][k] : 1) * g[k * 64 + i]]);
+        weiter.b.forEach((_, j) => liste[n].push([i, j, wert * weiter.g[i * weiter.b.length + j]]));
+        return liste.map(l => sortiert(l.filter(x => x[2]), 40));
+    }
+    // Für jeden Punkt im Bild das Gewicht zu diesem Neuron. Einzelne Ausreißer sollen die anderen nicht blass machen
+    function schabloneVon(i) {
+        const g = leer[0].map((_, p) => netz[0].g[p * 128 + i]), stark = [...g].map(Math.abs).sort((a, b) => b - a)[12] || 1;
+        return g.map(w => Math.max(-1, Math.min(1, w / stark)));
     }
 
     function stelleDar(z) {
@@ -153,9 +218,15 @@
             farben = leer[0];
             ziel = leer;
         }
-        if (ruhig.matches) zeigt = ziel.map(a => a.slice());
+        if (neuron) {
+            const [n, i] = ort(neuron);
+            linien = amNeuron(n, i);
+            if (n === 1) schabloneZiel = schabloneVon(i); else farben = leer[0];
+        }
+        if (ruhig.matches) { zeigt = ziel.map(a => a.slice()); schablone = schabloneZiel.slice(); auf = +mitSchablone(); }
         laeuft ||= requestAnimationFrame(bild);
     }
+    const mitSchablone = () => neuron > 0 && neuron <= 128;
     // Einzelne Punkte schwanken stark, deshalb zählen die Nachbarn mit
     function weich(werte) {
         return werte.map((_, i) => {
@@ -178,6 +249,12 @@
             const weg = s - zeigt[n][i];
             if (Math.abs(weg) > .01) { zeigt[n][i] += weg * .3; bewegt = true; } else zeigt[n][i] = s;
         }));
+        schabloneZiel.forEach((s, i) => {
+            const weg = s - schablone[i];
+            if (Math.abs(weg) > .01) { schablone[i] += weg * .3; bewegt = true; } else schablone[i] = s;
+        });
+        const weg = mitSchablone() - auf;
+        if (Math.abs(weg) > .01) { auf += weg * .25; bewegt = true; } else auf += weg;
         maleNetz();
         if (bewegt) laeuft = requestAnimationFrame(bild);
     }
@@ -186,7 +263,7 @@
         const [c, breit, hoch] = groesse(netzbild), schrift = parseFloat(getComputedStyle(netzbild).fontSize);
         const h = hoch - schrift * 1.7, feld = Math.min(h / 16, breit / 34, 26), bildseite = Math.min(h, breit * .4, feld * 16);
         const luecke = (breit - bildseite - feld * 12) / 3, oben = (h - feld * 16) / 2;
-        const spalten = [
+        spalten = [
             { x: 0, y: (h - bildseite) / 2, je: SEITE, feld: bildseite / SEITE },
             { x: bildseite + luecke, y: oben, je: 8, feld },
             { x: bildseite + luecke * 2 + feld * 8, y: oben, je: 4, feld },
@@ -214,9 +291,26 @@
             if (w < .02) return;
             const anteil = Math.max(-1, Math.min(1, farben[i] / stark)), ton = anteil > 0 ? DAFUER : DAGEGEN, a = Math.min(1, Math.abs(anteil) * 1.3);
             const grau = [186, 196, 204];
-            c.fillStyle = farbe(ton.map((t, k) => Math.round(grau[k] + (t - grau[k]) * a)), Math.min(1, w));
+            c.fillStyle = farbe(ton.map((t, k) => Math.round(grau[k] + (t - grau[k]) * a)), Math.min(1, w) * (1 - auf));
             c.fillRect(x + i % SEITE * f, y + Math.floor(i / SEITE) * f, f + .3, f + .3);
         });
+        if (auf) {
+            schablone.forEach((w, i) => {
+                c.fillStyle = farbe(w > 0 ? DAFUER : DAGEGEN, Math.abs(w) * auf);
+                c.fillRect(x + i % SEITE * f, y + Math.floor(i / SEITE) * f, f + .3, f + .3);
+            });
+            // Die gemalte Zahl liegt als Umriss darüber
+            const drin = (s, z) => s >= 0 && s < SEITE && z >= 0 && z < SEITE && zeigt[0][z * SEITE + s] > .4;
+            c.strokeStyle = farbe([16, 33, 47], auf);
+            c.lineWidth = 1.5;
+            c.beginPath();
+            for (let z = 0; z <= SEITE; z++) for (let s = 0; s <= SEITE; s++) {
+                if (drin(s, z) !== drin(s - 1, z)) { c.moveTo(x + s * f, y + z * f); c.lineTo(x + s * f, y + (z + 1) * f); }
+                if (drin(s, z) !== drin(s, z - 1)) { c.moveTo(x + s * f, y + z * f); c.lineTo(x + (s + 1) * f, y + z * f); }
+            }
+            c.stroke();
+            c.lineWidth = 1;
+        }
         c.strokeStyle = LINIE;
         c.strokeRect(x + .5, y + .5, bildseite - 1, bildseite - 1);
 
@@ -230,11 +324,31 @@
             c.strokeRect(px + .5, py + .5, g - 1, g - 1);
         });
 
+        // Zwei Linien wie bei einer Lupe: Die Schablone links gehört zu diesem Neuron
+        if (mitSchablone()) {
+            const [nx, ny] = mitte(1, neuron - 1), rand = (h - bildseite) / 2;
+            c.strokeStyle = farbe([16, 33, 47], .7 * auf);
+            c.beginPath();
+            c.moveTo(bildseite, rand + .5);
+            c.lineTo(nx - feld / 2, ny - feld / 2);
+            c.moveTo(bildseite, rand + bildseite - .5);
+            c.lineTo(nx - feld / 2, ny + feld / 2);
+            c.stroke();
+        }
+
+        // Rahmen um das ausgewählte Neuron und um das unter dem Mauszeiger
+        for (const [k, dick] of [[unter, 1], [neuron, 2]]) if (k) {
+            const [mx, my] = mitte(...ort(k));
+            c.strokeStyle = farbe(DAFUER, 1);
+            c.lineWidth = dick;
+            c.strokeRect(mx - feld / 2, my - feld / 2, feld, feld);
+        }
+
         c.fillStyle = LEISE;
         c.font = `${schrift}px "Source Sans", system-ui, sans-serif`;
         c.textBaseline = 'alphabetic';
         const text = (t, n, seite) => { c.textAlign = seite; c.fillText(t, spalten[n].x + (seite === 'left' ? 0 : spalten[n].je * spalten[n].feld / 2), hoch - schrift * .3); };
-        text('What it sees', 0, 'left');
+        text(mitSchablone() ? 'What it looks for' : 'What it sees', 0, 'left');
         text('128 neurons', 1, 'center');
         text('64 neurons', 2, 'center');
     }

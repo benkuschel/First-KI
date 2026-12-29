@@ -37,6 +37,8 @@ main {
 .netz { grid-area: netz; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(74px, 16vw, 150px); min-height: 0; }
 .innen { position: relative; }
 #netzbild { position: absolute; inset: 0; width: 100%; height: 100%; font-size: clamp(12px, 1.900vmin, 15px); }
+#neuron { width: 1px; height: 1px; }
+#neuron:focus-visible + #netzbild:not(.geklickt) { outline: 2px solid var(--blau); outline-offset: 2px; }
 /* Unter den Ziffern bleibt so viel frei, wie im Bild die Beschriftung hoch ist */
 #ausgang { display: grid; grid-template-rows: repeat(10, minmax(0, 1fr)); min-height: 0; padding: 0 0 calc(1.700 * clamp(12px, 1.900vmin, 15px)); list-style: none; }
 #ausgang li { display: grid; min-height: 0; }
@@ -47,7 +49,7 @@ main {
 #ausgang .erste { font-weight: 700; }
 #ausgang [aria-pressed=true] b { color: #fff; background: var(--tinte); }
 #ausgang button:not(:disabled):hover b { color: #fff; background: var(--blau); }
-#erklaerung { grid-column: 1 / -1; min-height: 1.4em; padding-top: 4px; font-size: 15px; color: var(--leise); }
+#erklaerung { grid-column: 1 / -1; min-height: calc(1.4em + 4px); padding-top: 4px; font-size: 15px; color: var(--leise); }
 
 .lernen { grid-area: lernen; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px; padding-top: var(--luft); border-top: 1px solid var(--linie); }
 .lernen label { font-weight: 600; }
@@ -60,7 +62,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; border-radius: 0; background: var(--tinte); }
 input[type=range]:hover::-webkit-slider-thumb { background: var(--blau); }
 
-@media (max-width: 480px) { #erklaerung, #stand-text { min-height: 2.8em; line-height: 1.350; } }
+@media (max-width: 480px) { #erklaerung, #stand-text { min-height: 2.8em; line-height: 1.350; } #erklaerung { min-height: calc(2.7em + 4px); } }
 @media (max-width: 480px) and (max-height: 700px) { header { padding-top: 12px; } header p { display: none; } }
 
 /* Breit: links malen und raten, rechts das Netz */
