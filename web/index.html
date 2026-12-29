@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <!-- Nur eigene Dateien erlauben, nichts von fremden Servern -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="description" content="Draw a digit and watch a small neural network read it.">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="color-scheme" content="light">
+    <title>Digit Reader</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- stand-6 ist das fertig trainierte Netz, die Stände davor lädt js/seite.js erst, wenn man den Regler bewegt -->
+    <script src="js/stand-6.js" defer></script>
+    <script src="js/netz.js" defer></script>
+    <script src="js/seite.js" defer></script>
+</head>
+<body>
+    <!-- Der Name steht nur da, wenn die Seite alleine offen ist und nicht in einer anderen -->
+    <header id="kopf">
+        <h1>Digit Reader</h1>
+        <p>Draw a digit and watch a small neural network read it.</p>
+    </header>
+    <main>
+        <section class="malen" aria-label="Drawing area">
+            <div class="blatt"><canvas id="blatt"></canvas></div>
+            <div class="knoepfe">
+                <button type="button" id="leer">Clear</button>
+                <button type="button" id="beispiel">Example</button>
+            </div>
+        </section>
+        <section class="antwort" aria-label="Guess">
+            <p id="ziffer"></p>
+            <p id="sicher">Draw a digit from 0 to 9.</p>
+            <p class="nur-vorlesen" id="ansage" role="status"></p>
+        </section>
+        <section class="netz" aria-label="Inside the network">
+            <div class="innen"><canvas id="netzbild" aria-hidden="true"></canvas></div>
+            <ol id="ausgang"></ol>
+            <p id="erklaerung"></p>
+        </section>
+        <section class="lernen">
+            <label for="stand">Training</label>
+            <input type="range" id="stand" min="0" max="6" step="1" value="6">
+            <p id="stand-text"></p>
+        </section>
+    </main>
+    <noscript><p>Please turn on JavaScript, the network runs in your browser.</p></noscript>
+</body>
+</html>

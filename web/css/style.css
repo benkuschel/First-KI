@@ -1,0 +1,73 @@
+@font-face { font-family: 'Source Serif'; src: url(../schriften/source-serif-4.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Source Sans'; src: url(../schriften/source-sans-3.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+
+/* Gleiche Farben und Schriften wie die Bewerbungsseite, damit es dort hineinpasst */
+:root { --tinte: #10212f; --leise: #536170; --linie: #b3bfc8; --blau: #0a559c; --luft: clamp(10px, 2vmin, 20px); --serif: 'Source Serif', Georgia, serif; }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; background: #fff; }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; font: 400 16px/1.4 'Source Sans', system-ui, sans-serif; color: var(--tinte); }
+h1 { font: 300 clamp(30px, 4vw, 46px)/1.1 var(--serif); letter-spacing: -.012em; }
+header { padding: 20px var(--luft) 8px; }
+header p { color: var(--leise); }
+.eingebettet header { display: none; }
+canvas { display: block; }
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+
+/* Hochkant, so steht es auch in der Bewerbungsseite: oben malen und raten, darunter das Netz, unten der Regler */
+body { --rest: 395px; }                 /* so viel Höhe brauchen Name, Netz und Regler */
+.eingebettet { --rest: 312px; }
+main {
+    flex: 1; display: grid; grid-template: 'blatt antwort' auto 'blatt knoepfe' auto 'netz netz' minmax(150px, 1fr) 'lernen lernen' auto / auto minmax(0, 1fr);
+    gap: var(--luft); min-height: 0; padding: var(--luft); --seite: clamp(145px, min(46vw, 100vh - var(--rest)), 420px);
+}
+.malen { display: contents; }
+.blatt { grid-area: blatt; position: relative; width: var(--seite); height: var(--seite); border: 1px solid var(--tinte); }
+#blatt { width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.leer::before { content: 'Draw here'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--leise); pointer-events: none; }
+.knoepfe { grid-area: knoepfe; align-self: end; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.knoepfe button { padding: 7px 4px 8px; border: 1px solid var(--tinte); border-radius: 0; background: #fff; color: inherit; font: 600 15px/1.3 'Source Sans', system-ui, sans-serif; cursor: pointer; }
+.knoepfe button:hover { border-color: var(--blau); background: var(--blau); color: #fff; }
+
+.antwort { grid-area: antwort; align-self: center; text-align: center; min-width: 0; }
+#ziffer { height: 1em; font: 300 calc(var(--seite) * .5)/1 var(--serif); }
+#ziffer.unsicher { color: var(--linie); }
+#sicher { margin-top: 4px; min-height: 2.6em; line-height: 1.300; font-size: clamp(15px, 2.300vmin, 20px); text-wrap: balance; }
+
+.netz { grid-area: netz; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(74px, 16vw, 150px); min-height: 0; }
+.innen { position: relative; }
+#netzbild { position: absolute; inset: 0; width: 100%; height: 100%; font-size: clamp(12px, 1.900vmin, 15px); }
+/* Unter den Ziffern bleibt so viel frei, wie im Bild die Beschriftung hoch ist */
+#ausgang { display: grid; grid-template-rows: repeat(10, minmax(0, 1fr)); min-height: 0; padding: 0 0 calc(1.700 * clamp(12px, 1.900vmin, 15px)); list-style: none; }
+#ausgang li { display: grid; min-height: 0; }
+#ausgang button { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 0 0 0 4px; border: 0; background: none; color: inherit; font: 400 clamp(13px, 2.200vmin, 19px)/1 'Source Sans', system-ui, sans-serif; cursor: pointer; }
+#ausgang button:disabled { color: var(--leise); cursor: default; }
+#ausgang b { flex: none; width: 1.400em; font-weight: inherit; text-align: center; line-height: 1.200; }
+#ausgang i { flex: 1; height: min(9px, 55%); background: var(--tinte); transform: scaleX(0); transform-origin: 0 50%; transition: transform .18s ease-out; }
+#ausgang .erste { font-weight: 700; }
+#ausgang [aria-pressed=true] b { color: #fff; background: var(--tinte); }
+#ausgang button:not(:disabled):hover b { color: #fff; background: var(--blau); }
+#erklaerung { grid-column: 1 / -1; min-height: 1.4em; padding-top: 4px; font-size: 15px; color: var(--leise); }
+
+.lernen { grid-area: lernen; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 14px; padding-top: var(--luft); border-top: 1px solid var(--linie); }
+.lernen label { font-weight: 600; }
+#stand-text { grid-column: 1 / -1; min-height: 1.4em; font-size: 15px; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; cursor: pointer;
+    background: repeating-linear-gradient(90deg, var(--tinte) 0 1px, transparent 1px calc((100% - 1px) / 6)) center / calc(100% - 13px) 11px no-repeat; }   /* ein Strich je Lernstand */
+input[type=range]::-webkit-slider-runnable-track { height: 1px; background: var(--tinte); }
+input[type=range]::-moz-range-track { height: 1px; background: var(--tinte); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; margin-top: -12px; border: 0; border-radius: 0; background: var(--tinte); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 24px; border: 0; border-radius: 0; background: var(--tinte); }
+input[type=range]:hover::-webkit-slider-thumb { background: var(--blau); }
+
+@media (max-width: 480px) { #erklaerung, #stand-text { min-height: 2.8em; line-height: 1.350; } }
+@media (max-width: 480px) and (max-height: 700px) { header { padding-top: 12px; } header p { display: none; } }
+
+/* Breit: links malen und raten, rechts das Netz */
+@media (min-width: 820px) and (min-aspect-ratio: 11 / 10) {
+    header { display: flex; align-items: baseline; gap: 24px; padding: 20px calc(var(--luft) * 1.500) 4px; }
+    main { grid-template: 'blatt netz' auto 'knoepfe netz' auto 'antwort netz' minmax(0, 1fr) 'lernen lernen' auto / auto minmax(0, 1fr); gap: var(--luft) calc(var(--luft) * 2.500); padding: calc(var(--luft) * 1.500); --seite: clamp(145px, min(28vw, 38vh, 100vh - 400px), 460px); }
+    .antwort { align-self: center; }
+    #ziffer { font-size: min(17vh, 220px); }
+}
+@media (prefers-reduced-motion: reduce) { #ausgang i { transition: none; } }
